@@ -1,0 +1,64 @@
+# Port to Port
+
+Basitleştirilmiş bir deniz uygulaması. İki liman seçersiniz; uygulama deniz rotasını çizer, mesafeyi (deniz mili / km), seçtiğiniz hızla seyir süresini ve tahmini varış zamanını hesaplar. Haritada OpenSeaMap deniz işaretleri ve aisstream.io'dan canlı gemi konumları görünür.
+
+## Çalıştırma
+
+Gerekli: [Node.js](https://nodejs.org) 18 veya üstü.
+
+```bash
+cd port-to-port
+npm install
+npm start
+```
+
+Sonra tarayıcıda http://localhost:8080 adresini açın.
+
+API anahtarı yoksa uygulama **demo modunda** açılır: 30 hayali gemi gerçek deniz rotalarında hızlandırılmış zamanla hareket eder.
+
+## Canlı AIS verisi (aisstream.io)
+
+1. https://aisstream.io adresinde ücretsiz hesap açın ve bir API anahtarı oluşturun.
+2. `.env.example` dosyasını `.env` adıyla kopyalayın.
+3. `AISSTREAM_API_KEY=` satırına anahtarınızı yazın ve `npm start` ile yeniden başlatın.
+
+Anahtar yalnızca sunucuda kalır; tarayıcıya gönderilmez (aisstream.io tarayıcıdan doğrudan bağlantıya izin vermiyor). `.env` dosyası `.gitignore` içindedir, bir depoya yüklemeyin.
+Canlı modda gemiler, haritanın görünen alanına göre gelir; harita çok uzaktaysa (yakınlaştırma 5'ten küçük) yakınlaştırmanız istenir.
+
+> Not: aisstream.io kendi belgelerinde hizmetin 31 Aralık 2026'da kapanacağını duyuruyor. Sonrasında AIS kaynağı değiştirilmeli (sunucudaki `liveClient` fonksiyonu tek değişecek yer).
+
+## Neler var
+
+- **Harita:** OpenStreetMap altlık + OpenSeaMap deniz işaretleri katmanı (açılıp kapatılabilir).
+- **Limanlar:** `ports.json` içinde 48 büyük liman (Türkiye limanları ağırlıklı). Yeni liman eklemek için bu dosyaya satır ekleyin.
+- **Rota:** Eurostat MARNET deniz yolu ağı üzerinde en kısa yol. OpenStreetMap kökenli ~1 km çözünürlüklü kara verisiyle (küçük adalar dahil) kontrol edilir; karadan geçen parçalar ince bir ızgarada suyun içinden yeniden çizilir (İstanbul Boğazı gibi dar geçitler dahil). Süveyş, Panama ve Pasifik geçişlerini bilir. Görselleştirme içindir, seyir planlaması için kullanılmaz.
+- **Boğazlar ve kanallar:** İstanbul, Çanakkale, Cebelitarık, Süveyş, Babülmendep, Hürmüz, Malakka, Panama ve Manş. Haritadaki etikete ya da yan paneldeki kutuya tıklayarak kapatılır; rota kapalı geçitlerin etrafından yeniden hesaplanır, yol kalmazsa uyarı verir. Seçim tarayıcıda hatırlanır. Yeni boğaz eklemek için `route.js` içindeki `STRAITS` listesine bir "kapı" çizgisi ekleyin.
+- **Gemiler:** Mavi ok hareket eden, gri ok duran gemi. Gemiye tıklayınca adı, MMSI, hız, rota ve varış yeri görünür. Rota çizilince 25 deniz mili içindeki gemi sayısı gösterilir.
+
+## Ek özellikler
+
+- **Yakıt, CO₂ ve maliyet:** Gemi tipi seçin (ya da kendi tüketim değerlerinizi girin), yakıt fiyatını yazın. Tüketim, seçtiğiniz hızın servis hızına oranının küpüyle ölçeklenir. Değerler kaba tahmindir.
+- **Rotada hava ve deniz:** Rota boyunca noktalarda anlık dalga yüksekliği, dalga periyodu ve rüzgâr (Open-Meteo, ücretsiz, anahtarsız). Noktalar dalga yüksekliğine göre renklenir.
+- **GPX olarak kaydet:** Rotayı navigasyon programlarına (OpenCPN vb.) yüklenebilecek GPX dosyası olarak indirir.
+- **Ara limanlar:** "+ Ara liman ekle" ile rotaya duraklar eklenir (ör. Varna → Pire → İskenderun); haritadaki liman balonundan da eklenebilir.
+- **Özeti kopyala:** Mesafe, süre, boğazlar, yakıt ve hava özetini panoya kopyalar.
+- **Dil:** Sağ üstteki TR / EN düğmeleriyle Türkçe ve İngilizce arasında geçilir; seçim hatırlanır.
+- **AIS anahtarı ayarı:** Canlı gemi verisi için aisstream.io anahtarı uygulamanın içinden (AIS bölümü) girilir; `.env` dosyasına kaydedilir.
+
+## Çevrimdışı kullanım
+
+İnternet olmadan da çalışır: rota hesabı, boğaz aç/kapa, ara limanlar, yakıt hesabı, GPX dışa aktarma ve gömülü dünya haritası (kıyı çizgileri) tamamen yereldir.
+Detaylı harita (OpenStreetMap / OpenSeaMap) parçaları internet varken gezdiğiniz bölgeler için `tiles/` klasörüne kaydedilir ve sonra çevrimdışı da gösterilir.
+Hava durumu ve canlı gemi (AIS) verisi internet gerektirir. Bağlantı yokken ekranda "Çevrimdışı" etiketi görünür.
+
+## Dosyalar
+
+- `server.js` — web sunucusu, rota API'si (`/api/route?from=&to=&closed=`), boğaz listesi (`/api/straits`), AIS köprüsü (`/ais` WebSocket), demo modu
+- `route.js` — deniz rotası hesabı
+- `coast.js` — kıyı çizgisi ve kara kontrolü
+- `ports.json` — liman listesi
+- `public/` — arayüz (Leaflet harita)
+
+Veri: © OpenStreetMap katkıcıları (ODbL; harita ve kara verisi, @geo-maps/earth-lands-1km), OpenSeaMap, aisstream.io, Eurostat searoute / MARNET.
+
+Bilinen sınırlar: Hamburg (Elbe) ve Anvers (Escaut) gibi nehir limanlarında nehir, kara verisinde görünmeyecek kadar dar olduğu için son kısımlar karadan geçiyor görünebilir. Süveyş, Panama ve Korint kanallarında çizgi kanal boyunca düz gider.
