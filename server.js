@@ -235,6 +235,8 @@ const server = http.createServer(async (req, res) => {
 
 // ---------- AIS köprüsü ----------
 const wss = new WebSocketServer({ server, path: '/ais' });
+// Port doluysa http sunucusunun hatası WebSocket sunucusuna da yansır; burada yutulur, start() hatayı ayrıca bildirir
+wss.on('error', () => {});
 
 function send(ws, obj) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); }
 
