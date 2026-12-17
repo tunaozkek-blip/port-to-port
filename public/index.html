@@ -10,19 +10,22 @@
 </head>
 <body>
 <aside id="panel">
-  <div class="top"><h1>Port to Port</h1><div class="lang" role="group" aria-label="Dil / Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button></div></div>
+  <div class="top"><h1>Port to Port</h1><div class="topr"><button type="button" id="theme" class="icon" data-i18n-aria="themeToggle">☾</button><div class="lang" role="group" aria-label="Dil / Language"><button type="button" data-lang="tr">TR</button><button type="button" data-lang="en">EN</button></div></div></div>
+  <div id="updBar" hidden></div>
   <p class="sub" data-i18n="sub"></p>
 
   <form id="routeForm">
     <label for="from" data-i18n="from"></label>
-    <select id="from" required></select>
+    <div class="combo"><input id="from" class="cbx" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list"></div>
     <button type="button" id="swap" data-i18n-aria="swap">⇅</button>
     <div id="vias"></div>
     <button type="button" id="addVia" class="ghost add" data-i18n="addVia"></button>
     <label for="to" data-i18n="to"></label>
-    <select id="to" required></select>
+    <div class="combo wide"><input id="to" class="cbx" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-autocomplete="list"></div>
     <label for="speed" data-i18n="speed"></label>
     <input id="speed" type="number" min="1" max="40" step="0.5" value="14">
+    <label for="depart" data-i18n="depart"></label>
+    <input id="depart" type="datetime-local">
     <button type="submit" id="go" data-i18n="go"></button>
   </form>
 
@@ -31,12 +34,16 @@
     <div class="row"><span data-i18n="km"></span><b id="rKm"></b></div>
     <div class="row"><span data-i18n="time"></span><b id="rTime"></b></div>
     <div class="row"><span data-i18n="eta"></span><b id="rEta"></b></div>
+    <div class="row"><span data-i18n="etaWx"></span><b id="rEtaWx">—</b></div>
     <div class="row"><span data-i18n="straitsUsed"></span><b id="rStraits">—</b></div>
+    <div class="row"><span data-i18n="zonesUsed"></span><b id="rZones">—</b></div>
     <div class="row"><span data-i18n="near"></span><b id="rNear">0</b></div>
+    <p id="rZoneNote" class="warn" hidden></p>
     <p id="rErr" class="err" hidden></p>
     <div class="acts">
       <button type="button" id="gpx" class="ghost" data-i18n="gpx"></button>
       <button type="button" id="copyRoute" class="ghost" data-i18n="copy"></button>
+      <button type="button" id="plan" class="ghost" data-i18n="plan"></button>
     </div>
     <p class="note" data-i18n="disclaimer"></p>
   </section>
@@ -60,8 +67,20 @@
   <section id="wxBox" hidden>
     <h2 data-i18n="wxTitle"></h2>
     <p id="wxSum" class="hint">—</p>
+    <ul id="wxWarn"></ul>
     <label class="chk"><input type="checkbox" id="showWx" checked> <span data-i18n="wxShow"></span></label>
     <p class="note" data-i18n="wxNote"></p>
+  </section>
+
+  <section id="trackBox" hidden>
+    <h2 data-i18n="trackTitle"></h2>
+    <div id="trackList"></div>
+  </section>
+
+  <section id="zoneBox">
+    <h2 data-i18n="zonesTitle"></h2>
+    <p class="hint" data-i18n="zonesHint"></p>
+    <div id="zoneList"></div>
   </section>
 
   <section id="straitBox">
@@ -84,6 +103,13 @@
       <p id="keyMsg" class="hint"></p>
     </details>
   </section>
+
+  <details id="appInfo">
+    <summary data-i18n="appTitle"></summary>
+    <p class="hint"><span data-i18n="version"></span> <b id="ver">—</b></p>
+    <button type="button" id="checkUpd" class="ghost" data-i18n="checkUpd"></button>
+    <p id="updMsg" class="hint"></p>
+  </details>
 
   <footer data-i18n="footer"></footer>
 </aside>

@@ -33,6 +33,64 @@ const STRAITS = [
 ];
 const gateIndex = Object.fromEntries(STRAITS.map((s, i) => [s.id, i]));
 
+// ---------- Riskli bölgeler ----------
+// Kapatılınca rota bölgenin içine girmez. Kalkış/varış limanı bölgenin içindeyse o bölge o bacak için yok sayılır.
+// poly: [[lon, lat], ...] (kabaca çizilmiş; kara kısımları önemsiz). at: haritadaki düğme [lat, lon]
+const ZONES = [
+  { id: 'redsea', name: 'Güney Kızıldeniz ve Aden Körfezi', name_en: 'Southern Red Sea & Gulf of Aden', risk: 'houthi', at: [16.6, 40.3],
+    poly: [[36.8, 20.2], [41.2, 20.2], [44.2, 15.4], [46.5, 14.2], [51.6, 14.6], [51.6, 11.4], [44.0, 10.3], [42.6, 11.0], [38.4, 16.0], [36.8, 18.0]] },
+  { id: 'somalia', name: 'Somali açıkları (korsanlık)', name_en: 'Off Somalia (piracy)', risk: 'piracy', at: [7.0, 55.0],
+    poly: [[51.6, 14.6], [56.5, 14.6], [62.5, 10.0], [62.5, 0.0], [52.0, -4.5], [41.5, -2.0], [51.6, 11.4]] },
+  { id: 'guinea', name: 'Gine Körfezi (korsanlık)', name_en: 'Gulf of Guinea (piracy)', risk: 'piracy', at: [2.2, 4.0],
+    poly: [[-3.5, 5.0], [1.5, 6.1], [4.5, 6.2], [8.8, 4.3], [9.8, 3.6], [9.8, -1.5], [-3.5, -1.5]] },
+  { id: 'blacksea_n', name: 'Kuzey Karadeniz (savaş riski)', name_en: 'Northern Black Sea (war risk)', risk: 'war', at: [45.6, 32.5],
+    poly: [[29.6, 46.9], [33.0, 47.4], [36.5, 47.4], [39.6, 47.4], [39.6, 45.0], [36.8, 44.5], [33.4, 44.1], [31.0, 44.7], [29.6, 45.3]] }
+];
+const zoneIndex = Object.fromEntries(ZONES.map((z, i) => [z.id, i]));
+for (const z of ZONES) {
+  const xs = z.poly.map(p => p[0]), ys = z.poly.map(p => p[1]);
+  z.bb = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+function inPoly(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i], [xj, yj] = poly[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+// Nokta bölgede mi (kaydırılmış +360 kopyalar için de)
+function inZone(i, x, y) {
+  const z = ZONES[i];
+  for (const s of [0, 360]) {
+    const px = x - s;
+    if (px >= z.bb[0] && px <= z.bb[2] && y >= z.bb[1] && y <= z.bb[3] && inPoly(px, y, z.poly)) return true;
+  }
+  return false;
+}
+// Nokta bölgenin içinde ya da ~100 km yakınında mı (bölge kıyısındaki limanlar)
+function nearZone(i, x, y) {
+  if (inZone(i, x, y)) return true;
+  const k = Math.cos(y * Math.PI / 180) || 1;
+  for (let a = 0; a < 16; a++) { const t = a * Math.PI / 8; if (inZone(i, x + Math.cos(t) * 0.9 / k, y + Math.sin(t) * 0.9)) return true; }
+  return false;
+}
+// Doğru parçası bölgeye giriyor mu
+function segInZone(i, p, q) {
+  if (inZone(i, p[0], p[1]) || inZone(i, q[0], q[1])) return true;
+  const z = ZONES[i];
+  for (const s of [0, 360]) {
+    const x0 = Math.min(p[0], q[0]) - s, x1 = Math.max(p[0], q[0]) - s;
+    if (x1 < z.bb[0] || x0 > z.bb[2] || Math.max(p[1], q[1]) < z.bb[1] || Math.min(p[1], q[1]) > z.bb[3]) continue;
+    for (let k = 0, j = z.poly.length - 1; k < z.poly.length; j = k++) {
+      const [ax, ay] = z.poly[j], [bx, by] = z.poly[k];
+      if (cross(p[0] - s, p[1], q[0] - s, q[1], ax, ay, bx, by)) return true;
+    }
+  }
+  return false;
+}
+function zoneMask(p, q) { let m = 0; for (let i = 0; i < ZONES.length; i++) if (segInZone(i, p, q)) m |= 1 << i; return m; }
+
 // Doğru parçası hangi kapıyı kesiyor (-1: hiçbiri). Kaydırılmış (+360) kopyalar için de bakar.
 function gateOf(p, q) {
   for (let i = 0; i < STRAITS.length; i++) {
@@ -42,6 +100,7 @@ function gateOf(p, q) {
   return -1;
 }
 function crossesClosed(p, q, closed) {
+  if (closed.zones) for (let i = 0; i < ZONES.length; i++) if ((closed.zones >> i) & 1 && segInZone(i, p, q)) return true;
   if (!closed.size) return false;
   for (const i of closed) {
     const [[ax, ay], [bx, by]] = STRAITS[i].gate;
@@ -68,8 +127,8 @@ function node(c) {
 }
 function edge(a, b) {
   if (a === b) return;
-  const d = km(coords[a], coords[b]), g = gateOf(coords[a], coords[b]);
-  adj[a].push([b, d, g]); adj[b].push([a, d, g]);
+  const d = km(coords[a], coords[b]), g = gateOf(coords[a], coords[b]), z = zoneMask(coords[a], coords[b]);
+  adj[a].push([b, d, g, z]); adj[b].push([a, d, g, z]);
 }
 const lines = marnet.features.map(f => f.geometry.coordinates);
 const nearestRaw = c => { let best = c, bd = Infinity; for (const l of lines) for (const p of l) { const d = (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2; if (d < bd) { bd = d; best = p; } } return best; };
@@ -141,8 +200,9 @@ function dijkstra(sources, targets, closed) {
     if (d >= best) break;
     const t = tgt.get(u);
     if (t && d + t[0] < best) { best = d + t[0]; bestEnd = u; bestTag = t[1]; }
-    for (const [v, w, g] of adj[u]) {
+    for (const [v, w, g, z] of adj[u]) {
       if (g >= 0 && closed.has(g)) continue;
+      if (z & closed.zones) continue;
       if (d + w < dist[v]) { dist[v] = d + w; prev[v] = u; push(d + w, v); }
     }
   }
@@ -175,7 +235,8 @@ function repair(p, q, closed) {
   if (nx * ny > 400000) return null;
   const sea = new Int8Array(nx * ny).fill(-1); // -1 bilinmiyor, 0 kara, 1 deniz
   const cx = i => x0 + (i % nx + 0.5) * s, cy = i => y0 + (Math.floor(i / nx) + 0.5) * s;
-  const isSea = i => { if (sea[i] < 0) sea[i] = isLand(cx(i), cy(i)) ? 0 : 1; return sea[i] === 1; };
+  const zoneHit = (x, y) => { if (closed.zones) for (let k = 0; k < ZONES.length; k++) if ((closed.zones >> k) & 1 && inZone(k, x, y)) return true; return false; };
+  const isSea = i => { if (sea[i] < 0) sea[i] = isLand(cx(i), cy(i)) || zoneHit(cx(i), cy(i)) ? 0 : 1; return sea[i] === 1; };
   const cellOf = ([x, y]) => Math.min(ny - 1, Math.floor((y - y0) / s)) * nx + Math.min(nx - 1, Math.floor((x - x0) / s));
   const nearestSea = c => {
     if (isSea(c)) return c;
@@ -283,6 +344,14 @@ const lineKm = cs => cs.reduce((s, c, i) => (i ? s + km(cs[i - 1], c) : 0), 0);
 function seaRoute(a, b, closedIds = []) {
   const closed = new Set(closedIds.map(id => gateIndex[id]).filter(i => i !== undefined));
   const A = seaPoint([a.lon, a.lat]), B = seaPoint([b.lon, b.lat]);
+  closed.zones = 0;
+  const ignoredZones = [];
+  for (const id of closedIds) {
+    const i = zoneIndex[id]; if (i === undefined) continue;
+    // Liman bölgenin içindeyse o bölgeden kaçınmak mümkün değil
+    if (nearZone(i, A[0], A[1]) || nearZone(i, B[0], B[1])) ignoredZones.push(id);
+    else closed.zones |= 1 << i;
+  }
   const src = [], dst = [];
   for (const shift of [0, 360]) {
     for (const [i, d] of attach([A[0] + shift, A[1]], closed)) src.push([i, d, shift]);
@@ -298,8 +367,10 @@ function seaRoute(a, b, closedIds = []) {
   if (B[0] !== b.lon || B[1] !== b.lat) line.push([b.lon + r.endTag, b.lat]);
   const straits = new Set();
   for (let i = 1; i < line.length; i++) { const g = gateOf(line[i - 1], line[i]); if (g >= 0) straits.add(STRAITS[g].id); }
+  const zones = [];
+  for (let k = 0; k < ZONES.length; k++) for (let i = 1; i < line.length; i++) if (segInZone(k, line[i - 1], line[i])) { zones.push(ZONES[k].id); break; }
   const total = lineKm(line);
-  return { coordinates: line.map(([x, y]) => [((x + 540) % 360) - 180, y]), km: total, nm: total / 1.852, straits: [...straits] };
+  return { coordinates: line.map(([x, y]) => [((x + 540) % 360) - 180, y]), km: total, nm: total / 1.852, straits: [...straits], zones, ignoredZones };
 }
 
 // Denetim için: rotadaki karadan geçen parçaları say
@@ -313,4 +384,31 @@ function landSegments(coordinates) {
   return bad;
 }
 
-module.exports = { seaRoute, landSegments, STRAITS: STRAITS.map(({ id, name, name_en, at }) => ({ id, name, name_en, at })) };
+// Liman ağa bağlanabilir mi (liman listesi üretirken kullanılır): denize yakın ve açık bağlantısı olan
+function connectable(lat, lon, maxSnapDeg = 0.06) {
+  const P = [lon, lat];
+  let A = P;
+  if (isLand(lon, lat)) {
+    A = null;
+    const k = Math.cos(lat * Math.PI / 180);
+    for (let r = 1; r * 0.003 <= maxSnapDeg && !A; r++) {
+      const d = r * 0.003;
+      for (let i = 0; i < 16 * r; i++) {
+        const t = (i / (16 * r)) * 2 * Math.PI, q = [lon + d * Math.cos(t) / k, lat + d * Math.sin(t)];
+        if (!isLand(q[0], q[1])) { A = q; break; }
+      }
+    }
+    if (!A) return false;
+  }
+  const none = new Set(); none.zones = 0;
+  const near = attach(A, none);
+  if (near.some(([i]) => clear(A, coords[i], none))) return true;
+  // Koy/liman içindeki noktalar: ince ızgarada denizden bir yol var mı
+  return near.slice(0, 2).some(([i]) => { const r = km(A, coords[i]) < 150 && repair(A, coords[i], none); return r && r.every((c, k) => !k || !crossesLand(r[k - 1], c)); });
+}
+
+module.exports = {
+  seaRoute, landSegments, connectable,
+  STRAITS: STRAITS.map(({ id, name, name_en, at }) => ({ id, name, name_en, at })),
+  ZONES: ZONES.map(({ id, name, name_en, risk, at, poly }) => ({ id, name, name_en, risk, at, poly }))
+};

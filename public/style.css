@@ -4,7 +4,7 @@ html,body{margin:0;height:100%}
 body{display:grid;grid-template-columns:340px 1fr;font:15px/1.5 Inter,system-ui,sans-serif;color:var(--foam);background:var(--navy)}
 #map{height:100vh}
 #panel{height:100vh;overflow-y:auto;padding:22px 20px;background:var(--navy);display:flex;flex-direction:column;gap:18px}
-h1{font:700 34px/1.05 "Inter Tight",Inter,sans-serif;margin:0;color:#fff}
+h1{font:700 28px/1.05 "Inter Tight",Inter,sans-serif;margin:0;color:#fff;white-space:nowrap}
 .sub{margin:-8px 0 0;color:#b9c7d8}
 form{display:grid;grid-template-columns:1fr 44px;gap:6px 8px;align-items:end}
 label{grid-column:1/-1;font-size:13px;color:#b9c7d8;margin-top:6px}
@@ -71,7 +71,55 @@ footer{margin-top:auto;font-size:13px;color:#8fa3bb}
 .add{justify-self:start;margin-top:8px}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .lang{display:flex;border:1px solid #3d5a80;border-radius:8px;overflow:hidden;flex:none}
-.lang button{min-width:44px;height:36px;border:0;background:transparent;color:#b9c7d8;font:600 14px Inter,sans-serif;cursor:pointer}
+.lang button{min-width:38px;height:36px;border:0;background:transparent;color:#b9c7d8;font:600 14px Inter,sans-serif;cursor:pointer}
 .lang button[aria-pressed=true]{background:#fff;color:var(--navy)}
 #map{background:#aad3df}
-.offline{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;background:#ffd166;color:#0b2545;font:600 12px Inter,sans-serif;vertical-align:middle}
+.offline{display:inline-block;align-self:flex-start;margin:-10px 0 -6px;padding:2px 8px;border-radius:999px;background:#ffd166;color:#0b2545;font:600 12px Inter,sans-serif;vertical-align:middle}
+/* Liman arama kutusu */
+.combo{position:relative;grid-column:1}
+.combo.wide,.via .combo{grid-column:1/-1}
+.via .combo{grid-column:1}
+.cbx{width:100%;height:44px;font:16px Inter,sans-serif;border:0;border-radius:8px;padding:0 10px;background:#fff;color:var(--ink);text-overflow:ellipsis}
+.cbl{position:absolute;z-index:2000;top:calc(100% + 4px);left:0;right:0;max-height:320px;overflow-y:auto;margin:0;padding:4px;list-style:none;background:#fff;color:var(--ink);border-radius:8px;box-shadow:0 8px 24px #0006}
+.cbl li{padding:8px 10px;border-radius:6px;cursor:pointer;font-size:14px;line-height:1.3}
+.cbl li small{display:block;color:#5b6b7d;font-size:12px}
+.cbl li[aria-selected=true]{background:#e2eefb}
+.cbl li.none{cursor:default;color:#5b6b7d}
+#depart{grid-column:1/-1;width:100%;height:44px;font:16px Inter,sans-serif;border:0;border-radius:8px;padding:0 10px;background:#fff;color:var(--ink)}
+/* Üst çubuk, tema, güncelleme */
+.topr{display:flex;align-items:center;gap:8px;flex:none}
+.icon{width:36px;height:36px;border:1px solid #3d5a80;border-radius:8px;background:transparent;color:#fff;font-size:18px;cursor:pointer}
+#updBar{margin-top:-8px;padding:8px 10px;border-radius:8px;background:#e6f5c8;color:#0b2545;font-size:14px}
+#updBar a{color:#0b2545;font-weight:700}
+#appInfo{border:1px solid #24426b;border-radius:8px;padding:8px 10px}
+#appInfo summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+#appInfo[open]{display:grid;gap:6px}
+/* Riskli bölgeler */
+#zoneBox,#trackBox{border-top:1px solid #24426b;padding-top:14px}
+#trackBox[hidden]{display:none}
+.chk small{color:#8fa3bb}
+.strait.zone{border-color:#f08a24}
+.strait.zone i{background:#f08a24;color:#fff;font:700 9px/10px Inter,sans-serif;text-align:center;font-style:normal}
+.strait.zone b{color:#c4650f}
+.strait.zone.closed{border-color:#d63b25;background:#d63b25;color:#fff}
+.strait.zone.closed i{background:#fff;color:#d63b25}
+.strait.zone.closed b{color:#fff}
+.row b.bad{color:#ffb4a6}
+.warn{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:#f08a2426;color:#ffd9b8;font-size:13px}
+/* Hava uyarıları */
+#wxWarn{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+#wxWarn li{font-size:13px}
+#wxWarn .muted{color:#8fa3bb}
+.linkish{background:none;border:0;padding:4px 0;color:#ffd2c9;font:inherit;text-align:left;cursor:pointer}
+.linkish:hover{text-decoration:underline}
+/* Gemi takibi */
+.trk{background:var(--sea);border-radius:10px;padding:10px 12px;margin-top:8px}
+.trkH{margin-bottom:4px}
+.trkH small{color:#8fa3bb}
+.ship.tracked svg{filter:drop-shadow(0 0 3px #ffd166)}
+/* Gece teması: harita parçalarını koyulaştır */
+body.dark #map{background:#0c1722}
+body.dark .osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contrast(.9) saturate(.7)}
+body.dark .leaflet-control-attribution{background:#0b2545cc;color:#b9c7d8}
+body.dark .leaflet-control-attribution a{color:#e6f5c8}
+.offline[hidden]{display:none}

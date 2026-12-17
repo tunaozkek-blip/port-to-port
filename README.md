@@ -4,7 +4,7 @@ Basitleştirilmiş bir deniz uygulaması. İki liman seçersiniz; uygulama deniz
 
 ## İndir (Windows)
 
-**[Releases sayfasından son sürümü indirin](https://github.com/tunaozkek-blip/port-to-port/releases/latest)**: "Assets" altındaki `Port-to-Port-Setup-0.1.0.exe` dosyasını (yaklaşık 123 MB) indirip çalıştırın. Node.js veya başka bir şey gerekmez.
+**[Releases sayfasından son sürümü indirin](https://github.com/tunaozkek-blip/port-to-port/releases/latest)**: "Assets" altındaki `.exe` kurulum dosyasını (yaklaşık 125 MB) indirip çalıştırın. Node.js veya başka bir şey gerekmez.
 
 Kurulum imzasız olduğu için Windows "bilgisayarınız korundu" uyarısı gösterebilir: "Ek bilgi" ve ardından "Yine de çalıştır" deyin.
 
@@ -36,7 +36,7 @@ Canlı modda gemiler, haritanın görünen alanına göre gelir; harita çok uza
 ## Neler var
 
 - **Harita:** OpenStreetMap altlık + OpenSeaMap deniz işaretleri katmanı (açılıp kapatılabilir).
-- **Limanlar:** `ports.json` içinde 48 büyük liman (Türkiye limanları ağırlıklı). Yeni liman eklemek için bu dosyaya satır ekleyin.
+- **Limanlar:** Yaklaşık 5.250 liman. `ports.json` içindeki 48 ana liman (Türkçe/İngilizce adlı) ve UN/LOCODE listesinden üretilmiş `ports-world.json` (denize yakın ve deniz yolu ağına bağlanabilen limanlar). Kalkış/varış kutusuna yazarak aranır (ad, ülke ya da LOCODE). Küçük limanlar haritada yakınlaşınca görünür. Listeyi yeniden üretmek için: `node tools/build-ports.js code-list.csv` (dosya: github.com/datasets/un-locode).
 - **Rota:** Eurostat MARNET deniz yolu ağı üzerinde en kısa yol. OpenStreetMap kökenli ~1 km çözünürlüklü kara verisiyle (küçük adalar dahil) kontrol edilir; karadan geçen parçalar ince bir ızgarada suyun içinden yeniden çizilir (İstanbul Boğazı gibi dar geçitler dahil). Süveyş, Panama ve Pasifik geçişlerini bilir. Görselleştirme içindir, seyir planlaması için kullanılmaz.
 - **Boğazlar ve kanallar:** İstanbul, Çanakkale, Cebelitarık, Süveyş, Babülmendep, Hürmüz, Malakka, Panama ve Manş. Haritadaki etikete ya da yan paneldeki kutuya tıklayarak kapatılır; rota kapalı geçitlerin etrafından yeniden hesaplanır, yol kalmazsa uyarı verir. Seçim tarayıcıda hatırlanır. Yeni boğaz eklemek için `route.js` içindeki `STRAITS` listesine bir "kapı" çizgisi ekleyin.
 - **Gemiler:** Mavi ok hareket eden, gri ok duran gemi. Gemiye tıklayınca adı, MMSI, hız, rota ve varış yeri görünür. Rota çizilince 25 deniz mili içindeki gemi sayısı gösterilir.
@@ -44,7 +44,12 @@ Canlı modda gemiler, haritanın görünen alanına göre gelir; harita çok uza
 ## Ek özellikler
 
 - **Yakıt, CO₂ ve maliyet:** Gemi tipi seçin (ya da kendi tüketim değerlerinizi girin), yakıt fiyatını yazın. Tüketim, seçtiğiniz hızın servis hızına oranının küpüyle ölçeklenir. Değerler kaba tahmindir.
-- **Rotada hava ve deniz:** Rota boyunca noktalarda anlık dalga yüksekliği, dalga periyodu ve rüzgâr (Open-Meteo, ücretsiz, anahtarsız). Noktalar dalga yüksekliğine göre renklenir.
+- **Havaya göre varış:** Open-Meteo'nun 7 günlük saatlik dalga ve rüzgâr tahmini, geminin rota üzerindeki her noktaya varacağı saate göre okunur. Yüksek dalga ve fırtına hızı düşürür; "Havaya göre varış" ve gecikme gösterilir. 4 m üstü dalga ya da 34 knot üstü rüzgâr beklenen yerler saatiyle birlikte uyarı olarak listelenir (tıklayınca harita oraya gider). Kalkış zamanı seçilebilir.
+- **Riskli bölgeler:** Güney Kızıldeniz/Aden Körfezi (Husi saldırıları), Somali açıkları ve Gine Körfezi (korsanlık), Kuzey Karadeniz (savaş riski). "Kaçın" işaretlenince rota bölgenin dışından hesaplanır; rota bir riskli bölgeden geçiyorsa uyarı verilir. Bölgeler kabaca çizilmiştir.
+- **Gemi takibi:** Gemiye tıklayıp "İzle" deyin. İzi haritada sarı çizgiyle çizilir, panelde hız, rota, hedef liman, hedefe kalan mesafe ve tahmini varış görünür. Canlı modda izlenen gemi ekran dışında olsa da güncellenir. İzlenen gemiler hatırlanır.
+- **Sefer planı (PDF):** Rota haritası, özet, hava uyarıları, yakıt/maliyet ve ara noktalar tablosu (enlem, boylam, rota açısı, bacak mesafesi, tahmini zaman) tek bir PDF olarak kaydedilir.
+- **Gece teması:** Sağ üstteki ☾ düğmesiyle harita koyulaşır.
+- **Güncelleme kontrolü:** Uygulama GitHub'daki son sürümü kontrol eder; yeni sürüm varsa panelin üstünde indirme bağlantısı çıkar (depo herkese açıksa çalışır). "Uygulama" bölümünden elle de denetlenebilir.
 - **GPX olarak kaydet:** Rotayı navigasyon programlarına (OpenCPN vb.) yüklenebilecek GPX dosyası olarak indirir.
 - **Ara limanlar:** "+ Ara liman ekle" ile rotaya duraklar eklenir (ör. Varna → Pire → İskenderun); haritadaki liman balonundan da eklenebilir.
 - **Özeti kopyala:** Mesafe, süre, boğazlar, yakıt ve hava özetini panoya kopyalar.
@@ -62,7 +67,9 @@ Hava durumu ve canlı gemi (AIS) verisi internet gerektirir. Bağlantı yokken e
 - `server.js` — web sunucusu, rota API'si (`/api/route?from=&to=&closed=`), boğaz listesi (`/api/straits`), AIS köprüsü (`/ais` WebSocket), demo modu
 - `route.js` — deniz rotası hesabı
 - `coast.js` — kıyı çizgisi ve kara kontrolü
-- `ports.json` — liman listesi
+- `ports.json` — ana limanlar
+- `ports-world.json` — dünya limanları (UN/LOCODE'dan üretilmiş)
+- `tools/build-ports.js`, `tools/extra-ports.json` — dünya liman listesini üreten betik ve elle eklenen büyük limanlar
 - `public/` — arayüz (Leaflet harita)
 
 Veri: © OpenStreetMap katkıcıları (ODbL; harita ve kara verisi, @geo-maps/earth-lands-1km), OpenSeaMap, aisstream.io, Eurostat searoute / MARNET.

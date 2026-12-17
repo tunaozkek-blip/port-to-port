@@ -9,7 +9,8 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer, WebSocket } = require('ws');
-const { seaRoute, STRAITS } = require('./route');
+const { seaRoute, STRAITS, ZONES } = require('./route');
+const VERSION = require('./package.json').version;
 
 // Ayarlar: .env dosyası. Masaüstü uygulamasında kullanıcı klasörüne (P2P_DATA_DIR) yazılır.
 const DATA_DIR = process.env.P2P_DATA_DIR || __dirname;
@@ -38,7 +39,11 @@ function saveKey(key) {
   for (const c of wss.clients) c.close(); // tarayıcı yeniden bağlanır ve yeni moda geçer
 }
 const AIS_URL = 'wss://stream.aisstream.io/v0/stream';
-const PORTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'ports.json'), 'utf8'));
+// Limanlar: elle seçilmiş ana limanlar (Türkçe/İngilizce adlı) + UN/LOCODE'dan üretilmiş dünya limanları
+const PORTS = [
+  ...JSON.parse(fs.readFileSync(path.join(__dirname, 'ports.json'), 'utf8')).map(p => ({ ...p, cc: p.id.slice(0, 2), major: true })),
+  ...JSON.parse(fs.readFileSync(path.join(__dirname, 'ports-world.json'), 'utf8')).map(([id, name, lat, lon]) => ({ id, name, cc: id.slice(0, 2), lat, lon }))
+];
 const portById = Object.fromEntries(PORTS.map(p => [p.id, p]));
 
 const routeCache = new Map();
@@ -50,6 +55,10 @@ function cachedRoute(fromId, toId, closed = []) {
   }
   return routeCache.get(key);
 }
+
+const PORTS_JSON = JSON.stringify(PORTS);
+const VALID_CLOSED = new Set([...STRAITS.map(s => s.id), ...ZONES.map(z => z.id)]);
+const parseClosed = url => (url.searchParams.get('closed') || '').split(',').filter(id => VALID_CLOSED.has(id));
 
 // ---------- HTTP ----------
 const MIME = { '.woff2': 'font/woff2', '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
@@ -86,6 +95,30 @@ async function weather(points) {
   }));
   if (weatherCache.size > 200) weatherCache.clear();
   weatherCache.set(key, { t: Date.now(), data });
+  return data;
+}
+
+// Rota boyunca saatlik tahmin (7 gün): dalga ve rüzgâr. Varış saatine göre koşulları hesaplamak için.
+const forecastCache = new Map();
+async function forecast(points) {
+  const key = points.map(p => p.map(v => v.toFixed(2)).join(',')).join('|');
+  const hit = forecastCache.get(key);
+  if (hit && Date.now() - hit.t < 60 * 60e3) return hit.data;
+  const lat = points.map(p => p[0].toFixed(3)).join(','), lon = points.map(p => p[1].toFixed(3)).join(',');
+  const get = async u => { const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('Open-Meteo ' + r.status); const j = await r.json(); return Array.isArray(j) ? j : [j]; };
+  const [marine, wind] = await Promise.all([
+    get(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&hourly=wave_height,wave_direction&forecast_days=7&timeformat=unixtime`),
+    get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn&forecast_days=7&timeformat=unixtime`)
+  ]);
+  const data = points.map((p, i) => ({
+    lat: p[0], lon: p[1],
+    t: marine[i]?.hourly?.time || wind[i]?.hourly?.time || [],
+    tw: wind[i]?.hourly?.time || [],
+    wave: marine[i]?.hourly?.wave_height || [], waveDir: marine[i]?.hourly?.wave_direction || [],
+    wind: wind[i]?.hourly?.wind_speed_10m || [], windDir: wind[i]?.hourly?.wind_direction_10m || []
+  }));
+  if (forecastCache.size > 100) forecastCache.clear();
+  forecastCache.set(key, { t: Date.now(), data });
   return data;
 }
 
@@ -140,7 +173,25 @@ const server = http.createServer(async (req, res) => {
     try { return json(res, 200, await weather(pts)); }
     catch (e) { return json(res, 502, { error: 'Hava durumu alınamadı: ' + e.message }); }
   }
-  if (url.pathname === '/api/ports') return json(res, 200, PORTS);
+  if (url.pathname === '/api/forecast') {
+    const pts = (url.searchParams.get('pts') || '').split('|').map(s => s.split(',').map(Number)).filter(p => p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 90).slice(0, 40);
+    if (!pts.length) return json(res, 400, { error: 'Nokta yok' });
+    try { return json(res, 200, await forecast(pts)); }
+    catch (e) { return json(res, 502, { error: 'Hava tahmini alınamadı: ' + e.message }); }
+  }
+  if (url.pathname === '/api/ports') {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'max-age=3600' });
+    return res.end(PORTS_JSON);
+  }
+  if (url.pathname === '/api/zones') return json(res, 200, ZONES);
+  // Bir noktadan (ör. izlenen geminin konumu) limana kalan rota
+  if (url.pathname === '/api/route-point') {
+    const lat = Number(url.searchParams.get('lat')), lon = Number(url.searchParams.get('lon')), to = url.searchParams.get('to');
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180 || !portById[to]) return json(res, 400, { error: 'Geçersiz istek' });
+    const r = seaRoute({ lat, lon }, portById[to], parseClosed(url));
+    if (!r) return json(res, 404, { code: 'noroute' });
+    return json(res, 200, { km: r.km, nm: r.nm, geometry: { type: 'LineString', coordinates: r.coordinates } });
+  }
   // İnternetsiz harita: 10 km çözünürlüklü dünya kara verisi (uygulamaya gömülü)
   if (url.pathname === '/api/land') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=86400' });
@@ -150,16 +201,15 @@ const server = http.createServer(async (req, res) => {
   const tm = url.pathname.match(/^\/tiles\/(osm|seamark)\/(\d{1,2})\/(\d{1,7})\/(\d{1,7})\.png$/);
   if (tm) return serveTile(res, tm[1], +tm[2], +tm[3], +tm[4]);
   if (url.pathname === '/api/straits') return json(res, 200, STRAITS);
-  if (url.pathname === '/api/status') return json(res, 200, { mode: API_KEY ? 'live' : 'demo' });
+  if (url.pathname === '/api/status') return json(res, 200, { mode: API_KEY ? 'live' : 'demo', version: VERSION });
   if (url.pathname === '/api/route') {
     const from = url.searchParams.get('from'), to = url.searchParams.get('to');
     if (!portById[from] || !portById[to]) return json(res, 400, { code: 'unknown', error: 'Bilinmeyen liman' });
     if (from === to) return json(res, 400, { code: 'same', error: 'Kalkış ve varış aynı' });
-    const valid = new Set(STRAITS.map(s => s.id));
-    const closed = (url.searchParams.get('closed') || '').split(',').filter(id => valid.has(id));
+    const closed = parseClosed(url);
     const r = cachedRoute(from, to, closed);
     if (!r) return json(res, 404, { code: closed.length ? 'closed' : 'noroute', error: closed.length ? 'Kapalı boğazlar yüzünden bu iki liman arasında deniz yolu yok.' : 'Rota bulunamadı' });
-    return json(res, 200, { from: portById[from], to: portById[to], km: r.km, nm: r.nm, straits: r.straits, geometry: { type: 'LineString', coordinates: r.coordinates } });
+    return json(res, 200, { from: portById[from], to: portById[to], km: r.km, nm: r.nm, straits: r.straits, zones: r.zones, ignoredZones: r.ignoredZones, geometry: { type: 'LineString', coordinates: r.coordinates } });
   }
   // Statik dosyalar
   const file = path.normalize(path.join(__dirname, 'public', url.pathname === '/' ? 'index.html' : url.pathname));
@@ -200,11 +250,7 @@ function liveClient(client) {
     }));
   }
 
-  function connect() {
-    if (closed) return;
-    upstream = new WebSocket(AIS_URL);
-    upstream.on('open', () => { lastSub = 0; subscribe(); send(client, { type: 'status', mode: 'live', connected: true }); });
-    upstream.on('message', buf => {
+  function onAis(buf) {
       let m; try { m = JSON.parse(buf.toString()); } catch { return; }
       if (m.error) return send(client, { type: 'error', message: 'aisstream.io: ' + m.error });
       const meta = m.MetaData || {}, mmsi = meta.MMSI;
@@ -221,7 +267,29 @@ function liveClient(client) {
         name: info.name || (meta.ShipName || '').trim(), dest: info.dest || '', type: info.type,
         sog: p.Sog, cog: p.Cog, hdg: p.TrueHeading === 511 ? null : p.TrueHeading, t: meta.time_utc
       });
-    });
+  }
+
+  // İzlenen gemiler: harita görünümünden bağımsız, dünya genelinde yalnızca bu MMSI'ler için ikinci bağlantı
+  let tracked = [], trackUp = null, trackTimer = null;
+  function connectTrack() {
+    if (trackUp) { trackUp.removeAllListeners('close'); trackUp.terminate(); trackUp = null; }
+    clearTimeout(trackTimer);
+    if (closed || !tracked.length) return;
+    trackUp = new WebSocket(AIS_URL);
+    trackUp.on('open', () => trackUp.send(JSON.stringify({
+      APIKey: API_KEY, BoundingBoxes: [[[-90, -180], [90, 180]]], FiltersShipMMSI: tracked.map(String),
+      FilterMessageTypes: ['PositionReport', 'ShipStaticData', 'StandardClassBPositionReport']
+    })));
+    trackUp.on('message', onAis);
+    trackUp.on('error', () => {});
+    trackUp.on('close', () => { if (!closed) trackTimer = setTimeout(connectTrack, 10000); });
+  }
+
+  function connect() {
+    if (closed) return;
+    upstream = new WebSocket(AIS_URL);
+    upstream.on('open', () => { lastSub = 0; subscribe(); send(client, { type: 'status', mode: 'live', connected: true }); });
+    upstream.on('message', onAis);
     upstream.on('close', () => {
       send(client, { type: 'status', mode: 'live', connected: false });
       if (!closed) reconnectTimer = setTimeout(connect, 5000);
@@ -242,10 +310,15 @@ function liveClient(client) {
       bbox = m;
       if (!upstream) connect(); else subscribe();
     }
+    if (m.type === 'track' && Array.isArray(m.mmsi)) {
+      const next = [...new Set(m.mmsi.map(Number).filter(n => Number.isInteger(n) && n > 0 && n < 1e9))].slice(0, 20).sort();
+      if (next.join() !== tracked.join()) { tracked = next; connectTrack(); }
+    }
   });
   client.on('close', () => {
     closed = true; clearInterval(flush); clearTimeout(subTimer); clearTimeout(reconnectTimer);
     if (upstream) upstream.terminate();
+    clearTimeout(trackTimer); if (trackUp) { trackUp.removeAllListeners('close'); trackUp.terminate(); }
   });
 }
 
