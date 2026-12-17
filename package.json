@@ -1,0 +1,54 @@
+{
+  "name": "port-to-port",
+  "version": "0.1.0",
+  "description": "Basit port-to-port deniz uygulaması: OpenSeaMap haritası, deniz rotası ve aisstream.io canlı gemi konumları",
+  "main": "electron/main.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "app": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@geo-maps/earth-lands-10km": "0.6.0",
+    "@geo-maps/earth-lands-1km": "0.6.0",
+    "searoute-js": "0.1.0",
+    "ws": "8.18.3"
+  },
+  "author": "Port to Port",
+  "devDependencies": {
+    "electron": "45.8.1",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.porttoport",
+    "productName": "Port to Port",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**",
+      "public/**",
+      "server.js",
+      "route.js",
+      "coast.js",
+      "ports.json",
+      "package.json",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Port to Port"
+    }
+  }
+}
