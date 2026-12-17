@@ -1,6 +1,6 @@
 {
   "name": "port-to-port",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Basit port-to-port deniz uygulaması: OpenSeaMap haritası, deniz rotası ve aisstream.io canlı gemi konumları",
   "main": "electron/main.js",
   "private": true,

@@ -196,16 +196,14 @@ async function calcRoute() {
       if (prev !== null) while (lon - prev > 180) lon -= 360; while (prev !== null && prev - lon > 180) lon += 360;
       prev = lon; return [lat, lon];
     });
-    if (routeLine) routeLine.remove();
-    routeLine = L.layerGroup([
-      L.polyline(routeCoords, { color: '#0b2545', weight: 7, opacity: .35 }),
-      L.polyline(routeCoords, { color: '#ff6f59', weight: 3.5, dashArray: '8 6' })
-    ]).addTo(map);
+    stopEdit(true);
+    drawRoute();
     map.fitBounds(L.latLngBounds(routeCoords), { padding: [40, 40] });
     showResult();
     loadWeather();
   } catch (err) {
     routeData = null; routeCoords = []; wx = null;
+    stopEdit(true);
     if (routeLine) { routeLine.remove(); routeLine = null; }
     $('result').hidden = false; $('rNm').textContent = '—';
     for (const id of ['rKm', 'rTime', 'rEta', 'rEtaWx', 'rNear', 'rStraits', 'rZones']) $(id).textContent = '—';
@@ -215,6 +213,90 @@ async function calcRoute() {
     $('go').disabled = false; $('go').textContent = t('go');
   }
 }
+
+let routeHalo = null, routeDash = null;
+function drawRoute() {
+  if (routeLine) routeLine.remove();
+  routeHalo = L.polyline(routeCoords, { color: '#0b2545', weight: 7, opacity: .35 });
+  routeDash = L.polyline(routeCoords, { color: '#ff6f59', weight: 3.5, dashArray: '8 6' });
+  routeLine = L.layerGroup([routeHalo, routeDash]).addTo(map);
+}
+
+// ---------- Rotayı elle düzenleme ----------
+let editing = false, edited = false, original = null, baseBad = new Set();
+const editLayer = L.layerGroup().addTo(map), badLayer = L.layerGroup().addTo(map);
+const vtxIcon = L.divIcon({ className: '', html: '<div class="vtx"></div>', iconSize: [14, 14] });
+const midIcon = L.divIcon({ className: '', html: '<div class="mid"></div>', iconSize: [10, 10] });
+const toLonLat = () => routeCoords.map(([lat, lon]) => [((lon + 540) % 360) - 180, lat]);
+async function landCheck(coords) {
+  const r = await fetch('/api/land-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ coords }) });
+  return r.ok ? (await r.json()).bad : [];
+}
+function renderHandles() {
+  editLayer.clearLayers();
+  if (!editing) return;
+  const n = routeCoords.length;
+  for (let i = 0; i < n - 1; i++) {
+    // Ara nokta ekleme tutamacı (parçanın ortası)
+    const a = routeCoords[i], b = routeCoords[i + 1];
+    const mid = L.marker([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], { icon: midIcon, draggable: true, keyboard: false, zIndexOffset: 1500 }).addTo(editLayer);
+    mid.on('dragstart', () => { routeCoords.splice(i + 1, 0, [mid.getLatLng().lat, mid.getLatLng().lng]); });
+    mid.on('drag', () => { const ll = mid.getLatLng(); routeCoords[i + 1] = [ll.lat, ll.lng]; routeHalo.setLatLngs(routeCoords); routeDash.setLatLngs(routeCoords); });
+    mid.on('dragend', () => applyEdit());
+    mid.on('click', () => { routeCoords.splice(i + 1, 0, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); applyEdit(); });
+    if (i === 0) continue; // kalkış limanı sabit
+    const v = L.marker(a, { icon: vtxIcon, draggable: true, keyboard: false, zIndexOffset: 2000 }).addTo(editLayer);
+    v.on('drag', () => { const ll = v.getLatLng(); routeCoords[i] = [ll.lat, ll.lng]; routeHalo.setLatLngs(routeCoords); routeDash.setLatLngs(routeCoords); });
+    v.on('dragend', () => applyEdit());
+    const del = e => { L.DomEvent.stop(e); if (routeCoords.length > 2) { routeCoords.splice(i, 1); applyEdit(); } };
+    v.on('contextmenu', del); v.on('dblclick', del);
+  }
+}
+let wxTimer = null, chkSeq = 0;
+function applyEdit() {
+  edited = true;
+  let km = 0; for (let i = 1; i < routeCoords.length; i++) km += hav(routeCoords[i - 1], routeCoords[i]);
+  routeData.km = km; routeData.nm = km / 1.852;
+  routeData.geometry = { type: 'LineString', coordinates: toLonLat() };
+  drawRoute(); renderHandles(); showResult();
+  $('resetRoute').hidden = false;
+  clearTimeout(wxTimer); wxTimer = setTimeout(loadWeather, 900);
+  const my = ++chkSeq;
+  landCheck(routeData.geometry.coordinates).then(bad => {
+    if (my !== chkSeq || !routeData) return;
+    bad = bad.filter(i => !(baseBad.has('s' + i) && i === 0) && !(baseBad.has('e') && i === routeCoords.length - 2)); // liman uçlarındaki kısa parçalar
+    badLayer.clearLayers();
+    for (const i of bad) L.polyline([routeCoords[i], routeCoords[i + 1]], { color: '#d63b25', weight: 5 }).addTo(badLayer);
+    $('editWarn').textContent = t('editLand', { n: bad.length }); $('editWarn').hidden = !bad.length;
+  }).catch(() => {});
+}
+function startEdit() {
+  if (!routeData) return;
+  editing = true;
+  if (!original) {
+    original = { coords: routeCoords.map(c => c.slice()), nm: routeData.nm, km: routeData.km, geometry: routeData.geometry };
+    // Hesaplanan rotada liman uçları zaten karaya değiyorsa bunları uyarı dışı bırak
+    landCheck(routeData.geometry.coordinates).then(bad => { baseBad = new Set(); if (bad.includes(0)) baseBad.add('s0'); if (bad.includes(routeCoords.length - 2)) baseBad.add('e'); }).catch(() => {});
+  }
+  $('editRoute').textContent = t('editDone'); $('editRoute').classList.add('on'); $('editHint').hidden = false;
+  map.doubleClickZoom.disable();
+  renderHandles();
+}
+function stopEdit(discard) {
+  editing = false;
+  editLayer.clearLayers();
+  $('editRoute').textContent = t('editRoute'); $('editRoute').classList.remove('on'); $('editHint').hidden = true;
+  map.doubleClickZoom.enable();
+  if (discard) { edited = false; original = null; badLayer.clearLayers(); $('resetRoute').hidden = true; $('editWarn').hidden = true; }
+}
+$('editRoute').onclick = () => editing ? stopEdit(false) : startEdit();
+$('resetRoute').onclick = () => {
+  if (!original) return;
+  routeCoords = original.coords.map(c => c.slice()); routeData.nm = original.nm; routeData.km = original.km; routeData.geometry = original.geometry;
+  const wasEditing = editing;
+  stopEdit(true); drawRoute(); showResult(); loadWeather();
+  if (wasEditing) startEdit();
+};
 
 function showResult() {
   const kn = Math.max(1, Number($('speed').value) || 14);
@@ -228,7 +310,8 @@ function showResult() {
   if (routeData.zones?.length) notes.push(t('zonePass', { z: zoneLabel(routeData.zones) }));
   if (routeData.ignoredZones?.length) notes.push(t('zoneIgnored', { z: zoneLabel(routeData.ignoredZones) }));
   $('rZoneNote').textContent = notes.join(' '); $('rZoneNote').hidden = !notes.length;
-  $('rNm').textContent = Math.round(routeData.nm).toLocaleString(LOCALE);
+  $('rNm').textContent = Math.round(routeData.nm).toLocaleString(LOCALE) + (edited ? ' ✎' : '');
+  $('rNm').title = edited ? t('editedTag') : '';
   $('rKm').textContent = Math.round(routeData.km).toLocaleString(LOCALE) + ' km';
   $('rTime').textContent = fmtDur(hours);
   $('rEta').textContent = eta.toLocaleString(LOCALE, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });

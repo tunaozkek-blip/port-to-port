@@ -9,7 +9,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer, WebSocket } = require('ws');
-const { seaRoute, STRAITS, ZONES } = require('./route');
+const { seaRoute, landSegments, STRAITS, ZONES } = require('./route');
 const VERSION = require('./package.json').version;
 
 // Ayarlar: .env dosyası. Masaüstü uygulamasında kullanıcı klasörüne (P2P_DATA_DIR) yazılır.
@@ -68,9 +68,9 @@ function json(res, code, data) {
   res.end(JSON.stringify(data));
 }
 
-function readBody(req) {
+function readBody(req, max = 10000) {
   return new Promise((resolve, reject) => {
-    let b = ''; req.on('data', d => { b += d; if (b.length > 10000) req.destroy(); });
+    let b = ''; req.on('data', d => { b += d; if (b.length > max) req.destroy(); });
     req.on('end', () => resolve(b)); req.on('error', reject);
   });
 }
@@ -184,6 +184,18 @@ const server = http.createServer(async (req, res) => {
     return res.end(PORTS_JSON);
   }
   if (url.pathname === '/api/zones') return json(res, 200, ZONES);
+  // Elle düzenlenen rota: karadan geçen parçaların sırasını döndür
+  if (url.pathname === '/api/land-check') {
+    const origin = req.headers.origin || '';
+    if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] || '') || (origin && new URL(origin).host !== req.headers.host)) return json(res, 403, { error: 'İzin yok' });
+    try {
+      const { coords } = JSON.parse(await readBody(req, 300000));
+      if (!Array.isArray(coords) || coords.length < 2 || coords.length > 5000 || !coords.every(c => Array.isArray(c) && c.length === 2 && c.every(Number.isFinite) && Math.abs(c[1]) <= 90)) return json(res, 400, { error: 'Geçersiz rota' });
+      const bad = [];
+      for (let i = 1; i < coords.length; i++) if (landSegments([coords[i - 1], coords[i]]).length) bad.push(i - 1);
+      return json(res, 200, { bad });
+    } catch { return json(res, 400, { error: 'Geçersiz istek' }); }
+  }
   // Bir noktadan (ör. izlenen geminin konumu) limana kalan rota
   if (url.pathname === '/api/route-point') {
     const lat = Number(url.searchParams.get('lat')), lon = Number(url.searchParams.get('lon')), to = url.searchParams.get('to');

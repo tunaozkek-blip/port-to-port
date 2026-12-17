@@ -123,3 +123,9 @@ body.dark .osm-tiles{filter:invert(1) hue-rotate(180deg) brightness(.85) contras
 body.dark .leaflet-control-attribution{background:#0b2545cc;color:#b9c7d8}
 body.dark .leaflet-control-attribution a{color:#e6f5c8}
 .offline[hidden]{display:none}
+/* Rota düzenleme */
+.vtx{width:14px;height:14px;border-radius:50%;background:#fff;border:3px solid #ff6f59;box-shadow:0 0 0 1px #0b2545;cursor:move}
+.mid{width:10px;height:10px;border-radius:50%;background:#ff6f59;opacity:.55;border:2px solid #fff;cursor:copy}
+.mid:hover{opacity:1}
+#resetRoute[hidden],#editHint[hidden],#editWarn[hidden]{display:none}
+#editRoute.on{background:#ff6f59;border-color:#ff6f59}

@@ -48,6 +48,7 @@ Canlı modda gemiler, haritanın görünen alanına göre gelir; harita çok uza
 - **Riskli bölgeler:** Güney Kızıldeniz/Aden Körfezi (Husi saldırıları), Somali açıkları ve Gine Körfezi (korsanlık), Kuzey Karadeniz (savaş riski). "Kaçın" işaretlenince rota bölgenin dışından hesaplanır; rota bir riskli bölgeden geçiyorsa uyarı verilir. Bölgeler kabaca çizilmiştir.
 - **Gemi takibi:** Gemiye tıklayıp "İzle" deyin. İzi haritada sarı çizgiyle çizilir, panelde hız, rota, hedef liman, hedefe kalan mesafe ve tahmini varış görünür. Canlı modda izlenen gemi ekran dışında olsa da güncellenir. İzlenen gemiler hatırlanır.
 - **Sefer planı (PDF):** Rota haritası, özet, hava uyarıları, yakıt/maliyet ve ara noktalar tablosu (enlem, boylam, rota açısı, bacak mesafesi, tahmini zaman) tek bir PDF olarak kaydedilir.
+- **Rotayı elle düzenleme:** "Rotayı düzenle" ile rota noktaları sürüklenir; iki nokta arasındaki soluk noktadan yeni nokta eklenir, sağ tık ya da çift tıkla nokta silinir. Mesafe, süre, yakıt, hava ve PDF/GPX düzenlenmiş rotaya göre güncellenir. Karadan geçen parçalar kırmızıyla uyarılır; "Hesaplanan rotaya dön" ile geri alınır.
 - **Gece teması:** Sağ üstteki ☾ düğmesiyle harita koyulaşır.
 - **Güncelleme kontrolü:** Uygulama GitHub'daki son sürümü kontrol eder; yeni sürüm varsa panelin üstünde indirme bağlantısı çıkar (depo herkese açıksa çalışır). "Uygulama" bölümünden elle de denetlenebilir.
 - **GPX olarak kaydet:** Rotayı navigasyon programlarına (OpenCPN vb.) yüklenebilecek GPX dosyası olarak indirir.

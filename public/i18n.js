@@ -50,6 +50,9 @@ const I18N = {
     planWpts: 'Ara noktalar', planNo: 'No', planLat: 'Enlem', planLon: 'Boylam', planCourse: 'Rota (°)', planLeg: 'Bacak (nm)', planCum: 'Toplam (nm)', planEta: 'Tahmini zaman',
     planWarn: 'Hava uyarıları', planNoWarn: 'Belirgin bir hava uyarısı yok.', planFuel: 'Yakıt ve maliyet', planSaved: 'Kaydedildi: {f}', planFailed: 'PDF oluşturulamadı: ',
     planNote: 'Bu plan görselleştirme amaçlı basitleştirilmiş bir rotaya dayanır; seyir için kullanılmaz.',
+    editRoute: 'Rotayı düzenle', editDone: 'Düzenlemeyi bitir', resetRoute: 'Hesaplanan rotaya dön', editedTag: 'elle düzenlendi',
+    editHint: 'Noktaları sürükleyerek taşıyın. İki nokta arasındaki soluk noktayı sürükleyin ya da tıklayın: yeni nokta eklenir. Silmek için noktaya sağ tıklayın ya da çift tıklayın. Mesafe, süre, yakıt ve hava hemen güncellenir. Liman, boğaz ya da bölge değiştirirseniz rota yeniden hesaplanır ve düzenleme silinir.',
+    editLand: 'Uyarı: düzenlenen rota {n} yerde karadan geçiyor (kırmızı parçalar).',
     sumDist: 'Mesafe', sumSpeed: 'Hız', sumDur: 'süre', sumStraits: 'Boğazlar', sumFuel: 'Yakıt', sumCost: 'maliyet'
   },
   en: {
@@ -102,6 +105,9 @@ const I18N = {
     planWpts: 'Waypoints', planNo: 'No', planLat: 'Latitude', planLon: 'Longitude', planCourse: 'Course (°)', planLeg: 'Leg (nm)', planCum: 'Total (nm)', planEta: 'Estimated time',
     planWarn: 'Weather warnings', planNoWarn: 'No significant weather warnings.', planFuel: 'Fuel and cost', planSaved: 'Saved: {f}', planFailed: 'Could not create PDF: ',
     planNote: 'This plan is based on a route simplified for visualisation; not for navigation.',
+    editRoute: 'Edit route', editDone: 'Finish editing', resetRoute: 'Back to calculated route', editedTag: 'edited by hand',
+    editHint: 'Drag points to move them. Drag or click the faint point between two points to add one. Right-click or double-click a point to delete it. Distance, time, fuel and weather update at once. Changing ports, straits or areas recalculates the route and discards the edit.',
+    editLand: 'Warning: the edited route crosses land in {n} places (red segments).',
     sumDist: 'Distance', sumSpeed: 'Speed', sumDur: 'time', sumStraits: 'Straits', sumFuel: 'Fuel', sumCost: 'cost'
   }
 };
