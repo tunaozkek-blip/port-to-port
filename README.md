@@ -2,7 +2,13 @@
 
 Basitleştirilmiş bir deniz uygulaması. İki liman seçersiniz; uygulama deniz rotasını çizer, mesafeyi (deniz mili / km), seçtiğiniz hızla seyir süresini ve tahmini varış zamanını hesaplar. Haritada OpenSeaMap deniz işaretleri ve aisstream.io'dan canlı gemi konumları görünür.
 
-## Çalıştırma
+## İndir (Windows)
+
+**[Releases sayfasından son sürümü indirin](https://github.com/tunaozkek-blip/port-to-port/releases/latest)**: "Assets" altındaki `Port-to-Port-Setup-0.1.0.exe` dosyasını (yaklaşık 123 MB) indirip çalıştırın. Node.js veya başka bir şey gerekmez.
+
+Kurulum imzasız olduğu için Windows "bilgisayarınız korundu" uyarısı gösterebilir: "Ek bilgi" ve ardından "Yine de çalıştır" deyin.
+
+## Çalıştırma (geliştiriciler için)
 
 Gerekli: [Node.js](https://nodejs.org) 18 veya üstü.
 
