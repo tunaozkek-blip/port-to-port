@@ -1,13 +1,14 @@
 {
   "name": "port-to-port",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Basit port-to-port deniz uygulaması: OpenSeaMap haritası, deniz rotası ve aisstream.io canlı gemi konumları",
   "main": "electron/main.js",
   "private": true,
   "scripts": {
     "start": "node server.js",
     "app": "electron .",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "build:web": "node tools/build-web.js"
   },
   "engines": {
     "node": ">=18"
@@ -21,7 +22,8 @@
   "author": "Port to Port",
   "devDependencies": {
     "electron": "45.8.1",
-    "electron-builder": "26.18.0"
+    "electron-builder": "26.18.0",
+    "esbuild": "^0.25.12"
   },
   "build": {
     "appId": "app.porttoport",

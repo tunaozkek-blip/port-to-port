@@ -6,6 +6,8 @@
 // - Anahtar yoksa demo gemiler gerçek deniz rotaları üzerinde yüzer
 
 const http = require('http');
+const os = require('os');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { WebSocketServer, WebSocket } = require('ws');
@@ -30,11 +32,13 @@ let API_KEY = (process.env.AISSTREAM_API_KEY || fileEnv.AISSTREAM_API_KEY || '')
 const PORT = Number(process.env.PORT || fileEnv.PORT) || 8080;
 const HOST = process.env.HOST || '127.0.0.1'; // yalnızca bu bilgisayardan erişilir
 
-function saveKey(key) {
-  const env = readEnv();
-  env.AISSTREAM_API_KEY = key;
+function setEnv(vals) {
+  const env = { ...readEnv(), ...vals };
   fs.mkdirSync(DATA_DIR, { recursive: true });
   fs.writeFileSync(ENV_FILE, Object.entries(env).map(([k, v]) => `${k}=${v}`).join('\n') + '\n');
+}
+function saveKey(key) {
+  setEnv({ AISSTREAM_API_KEY: key });
   API_KEY = key;
   for (const c of wss.clients) c.close(); // tarayıcı yeniden bağlanır ve yeni moda geçer
 }
@@ -61,7 +65,7 @@ const VALID_CLOSED = new Set([...STRAITS.map(s => s.id), ...ZONES.map(z => z.id)
 const parseClosed = url => (url.searchParams.get('closed') || '').split(',').filter(id => VALID_CLOSED.has(id));
 
 // ---------- HTTP ----------
-const MIME = { '.woff2': 'font/woff2', '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const MIME = { '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml' };
 
 function json(res, code, data) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -152,8 +156,80 @@ async function serveTile(res, layer, z, x, y) {
   }
 }
 
-const server = http.createServer(async (req, res) => {
+// ---------- Telefondan kullanım (aynı Wi-Fi) ----------
+// Açıkken ikinci bir sunucu tüm ağ arayüzlerinde dinler. Erişim için QR koddaki gizli anahtar (token) gerekir;
+// anahtar bir kez girilince çerezde saklanır. Telefondan AIS anahtarı değiştirilemez ve bu ayar açılıp kapatılamaz.
+const LAN_PORT = Number(process.env.LAN_PORT || fileEnv.LAN_PORT) || 47900;
+let LAN_TOKEN = fileEnv.LAN_TOKEN || '';
+let lanServer = null;
+const cookieOf = (req, k) => (req.headers.cookie || '').split(/;\s*/).map(c => c.split('=')).find(([n]) => n === k)?.[1] || '';
+const sameToken = t => { const a = Buffer.from(String(t)), b = Buffer.from(LAN_TOKEN); return !!LAN_TOKEN && a.length === b.length && crypto.timingSafeEqual(a, b); };
+function lanUrls() {
+  if (!lanServer) return [];
+  const port = lanServer.address()?.port, out = [];
+  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(`http://${a.address}:${port}/?t=${LAN_TOKEN}`);
+  const rank = u => /\/\/(192\.168|10\.)/.test(u) ? 0 : /\/\/172\.(1[6-9]|2\d|3[01])\./.test(u) ? 1 : 2;
+  return out.sort((a, b) => rank(a) - rank(b));
+}
+function startLan() {
+  if (lanServer) return Promise.resolve();
+  if (!LAN_TOKEN) { LAN_TOKEN = crypto.randomBytes(18).toString('base64url'); setEnv({ LAN_TOKEN }); }
+  const srv = http.createServer((req, res) => {
+    const url = new URL(req.url, 'http://x');
+    const qt = url.searchParams.get('t');
+    if (qt && sameToken(qt)) {
+      url.searchParams.delete('t');
+      res.writeHead(302, { 'Set-Cookie': `p2p_t=${LAN_TOKEN}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, Location: url.pathname + url.search });
+      return res.end();
+    }
+    if (!sameToken(cookieOf(req, 'p2p_t'))) {
+      res.writeHead(401, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end('<!DOCTYPE html><meta name="viewport" content="width=device-width"><body style="font:17px system-ui;padding:24px;background:#0b2545;color:#fff"><h2>Port to Port</h2><p>Bağlanmak için bilgisayardaki uygulamada "Telefondan kullan" bölümündeki QR kodu okutun.</p><p>Scan the QR code shown under "Use on phone" in the desktop app.</p>');
+    }
+    if (url.pathname === '/api/lan' || (url.pathname === '/api/settings' && req.method !== 'GET')) return json(res, 403, { error: 'Bu ayar yalnızca bilgisayardan değiştirilebilir' });
+    req.lan = true;
+    return handler(req, res);
+  });
+  srv.on('upgrade', (req, sock, head) => { if (sameToken(cookieOf(req, 'p2p_t'))) upgrade(req, sock, head); else sock.destroy(); });
+  return new Promise((resolve, reject) => {
+    srv.once('error', e => { if (e.code === 'EADDRINUSE') srv.listen(0, '0.0.0.0'); else reject(e); });
+    srv.once('listening', () => { lanServer = srv; resolve(); });
+    srv.listen(LAN_PORT, '0.0.0.0');
+  });
+}
+function stopLan() {
+  if (!lanServer) return;
+  const srv = lanServer; lanServer = null;
+  srv.close(); srv.closeAllConnections?.();
+  for (const c of wss.clients) if (c._lan) c.terminate();
+}
+
+const server = http.createServer((req, res) => handler(req, res));
+server.on('upgrade', (req, sock, head) => upgrade(req, sock, head));
+
+async function handler(req, res) {
   const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/api/lan') {
+    if (req.method === 'GET') return json(res, 200, { enabled: !!lanServer, urls: lanUrls() });
+    const origin = req.headers.origin || '';
+    if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] || '') || (origin && new URL(origin).host !== req.headers.host)) return json(res, 403, { error: 'İzin yok' });
+    try {
+      const { enabled, renew } = JSON.parse(await readBody(req));
+      if (renew) { stopLan(); LAN_TOKEN = crypto.randomBytes(18).toString('base64url'); setEnv({ LAN_TOKEN }); }
+      if (enabled) await startLan(); else stopLan();
+      setEnv({ LAN_ENABLED: enabled ? '1' : '0' });
+      return json(res, 200, { enabled: !!lanServer, urls: lanUrls() });
+    } catch (e) { return json(res, 500, { error: e.message }); }
+  }
+  // Ana ekrana eklenen uygulama (iPhone) Safari'nin çerezlerini paylaşmaz: başlangıç adresine anahtarı koy
+  if (url.pathname === '/manifest.webmanifest') {
+    res.writeHead(200, { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify({
+      name: 'Port to Port', short_name: 'Port to Port', start_url: req.lan ? `/?t=${LAN_TOKEN}` : '/', scope: '/', display: 'standalone',
+      background_color: '#0b2545', theme_color: '#0b2545',
+      icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }]
+    }));
+  }
   if (url.pathname === '/api/settings') {
     if (req.method === 'GET') return json(res, 200, { hasKey: !!API_KEY, mode: API_KEY ? 'live' : 'demo' });
     // Yalnızca bu uygulamanın kendi sayfasından gelen JSON isteklerini kabul et
@@ -231,12 +307,15 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream' });
     res.end(data);
   });
-});
+}
 
 // ---------- AIS köprüsü ----------
-const wss = new WebSocketServer({ server, path: '/ais' });
-// Port doluysa http sunucusunun hatası WebSocket sunucusuna da yansır; burada yutulur, start() hatayı ayrıca bildirir
+const wss = new WebSocketServer({ noServer: true });
 wss.on('error', () => {});
+function upgrade(req, sock, head) {
+  if (new URL(req.url, 'http://x').pathname !== '/ais') return sock.destroy();
+  wss.handleUpgrade(req, sock, head, ws => { ws._lan = req.socket.server !== server; wss.emit('connection', ws, req); });
+}
 
 function send(ws, obj) { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); }
 
@@ -403,6 +482,7 @@ function start(port = PORT, host = HOST) {
     server.listen(port, host, () => {
       const p = server.address().port;
       console.log(`Port to Port çalışıyor: http://localhost:${p}`);
+      if (readEnv().LAN_ENABLED === '1') startLan().catch(e => console.error('Telefon bağlantısı açılamadı:', e.message));
       console.log(API_KEY ? 'AIS modu: CANLI (aisstream.io)' : 'AIS modu: DEMO (canlı veri için uygulamadaki Ayarlar bölümüne API anahtarı girin)');
       resolve(p);
     });

@@ -53,6 +53,11 @@ const I18N = {
     editRoute: 'Rotayı düzenle', editDone: 'Düzenlemeyi bitir', resetRoute: 'Hesaplanan rotaya dön', editedTag: 'elle düzenlendi',
     editHint: 'Noktaları sürükleyerek taşıyın. İki nokta arasındaki soluk noktayı sürükleyin ya da tıklayın: yeni nokta eklenir. Silmek için noktaya sağ tıklayın ya da çift tıklayın. Mesafe, süre, yakıt ve hava hemen güncellenir. Liman, boğaz ya da bölge değiştirirseniz rota yeniden hesaplanır ve düzenleme silinir.',
     editLand: 'Uyarı: düzenlenen rota {n} yerde karadan geçiyor (kırmızı parçalar).',
+    lanTitle: 'Telefondan kullan', lanOn: 'Aynı Wi-Fi\'deki telefonlara aç',
+    lanHint: 'Açınca aşağıda bir QR kod çıkar. Telefonun kamerasıyla okutun; uygulama telefonda açılır. iPhone\'da Paylaş → "Ana Ekrana Ekle" ile simge olarak ekleyebilirsiniz. Telefon ve bilgisayar aynı Wi-Fi\'de olmalı, bilgisayardaki uygulama açık kalmalı. Windows güvenlik duvarı sorarsa "Özel ağlar" için izin verin.',
+    lanUrl: 'Ya da telefonun tarayıcısına bu adresi yazın:', lanNoIp: 'Bilgisayar bir ağa bağlı görünmüyor.', lanRenew: 'Bağlantı anahtarını yenile', lanRenewHint: 'Yenilerseniz eski QR kod ve daha önce bağlanan telefonlar çalışmaz; yeni kodu okutmak gerekir.',
+    lanFail: 'Açılamadı: ', lanPhone: 'Telefondan bağlısınız. AIS anahtarı ve telefon ayarları yalnızca bilgisayardan değiştirilebilir.',
+    webAis: 'Telefon sürümünde canlı gemi verisi yok (aisstream.io telefondan doğrudan bağlantıya izin vermez); haritada demo gemiler yüzer. Canlı gemiler için bilgisayar uygulamasını kullanın.',
     sumDist: 'Mesafe', sumSpeed: 'Hız', sumDur: 'süre', sumStraits: 'Boğazlar', sumFuel: 'Yakıt', sumCost: 'maliyet'
   },
   en: {
@@ -108,6 +113,11 @@ const I18N = {
     editRoute: 'Edit route', editDone: 'Finish editing', resetRoute: 'Back to calculated route', editedTag: 'edited by hand',
     editHint: 'Drag points to move them. Drag or click the faint point between two points to add one. Right-click or double-click a point to delete it. Distance, time, fuel and weather update at once. Changing ports, straits or areas recalculates the route and discards the edit.',
     editLand: 'Warning: the edited route crosses land in {n} places (red segments).',
+    lanTitle: 'Use on phone', lanOn: 'Open to phones on the same Wi-Fi',
+    lanHint: 'A QR code appears below when this is on. Scan it with your phone camera and the app opens on the phone. On iPhone use Share → "Add to Home Screen" to add it as an icon. The phone and computer must be on the same Wi-Fi and the desktop app must stay open. If Windows Firewall asks, allow "Private networks".',
+    lanUrl: 'Or type this address in the phone browser:', lanNoIp: 'The computer does not seem to be on a network.', lanRenew: 'Renew connection key', lanRenewHint: 'After renewing, the old QR code and phones that connected before stop working until they scan the new code.',
+    lanFail: 'Could not open: ', lanPhone: 'Connected from a phone. The AIS key and phone settings can only be changed on the computer.',
+    webAis: 'The phone version has no live ship data (aisstream.io does not allow direct connections from a phone); demo ships sail on the map. Use the desktop app for live ships.',
     sumDist: 'Distance', sumSpeed: 'Speed', sumDur: 'time', sumStraits: 'Straits', sumFuel: 'Fuel', sumCost: 'cost'
   }
 };

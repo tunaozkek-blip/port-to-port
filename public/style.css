@@ -129,3 +129,24 @@ body.dark .leaflet-control-attribution a{color:#e6f5c8}
 .mid:hover{opacity:1}
 #resetRoute[hidden],#editHint[hidden],#editWarn[hidden]{display:none}
 #editRoute.on{background:#ff6f59;border-color:#ff6f59}
+/* Telefondan kullanım */
+#lanBox{border:1px solid #24426b;border-radius:8px;padding:8px 10px}
+#lanBox summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+#lanBox[open]{display:grid;gap:6px}
+#lanBox[hidden],#settings[hidden]{display:none}
+.qr{background:#fff;border-radius:10px;padding:6px;width:220px;max-width:100%}
+.qr svg{display:block;width:100%;height:auto}
+.lanurl{font:13px/1.4 ui-monospace,Consolas,monospace;word-break:break-all;color:var(--lime);margin:0}
+/* Telefon ekranı: harita üstte sabit, panel altında kayar */
+@media(max-width:760px){
+  html,body{height:auto}
+  body{display:flex;flex-direction:column;font-size:16px}
+  #map{order:-1;flex:none;position:sticky;top:0;height:46vh;height:46svh;width:100%;z-index:500;border-bottom:2px solid #24426b}
+  #panel{height:auto;overflow:visible;padding:16px 16px calc(24px + env(safe-area-inset-bottom));gap:16px}
+  .top{padding-top:env(safe-area-inset-top)}
+  h1{font-size:26px}
+  .cbl{max-height:40vh}
+  .acts .ghost{flex:1 1 45%;min-height:42px}
+  .leaflet-control-zoom{display:none}
+  .strait{font-size:11px;padding:3px 7px 3px 5px}
+}

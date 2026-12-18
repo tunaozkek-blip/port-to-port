@@ -8,6 +8,14 @@ Basitleştirilmiş bir deniz uygulaması. İki liman seçersiniz; uygulama deniz
 
 Kurulum imzasız olduğu için Windows "bilgisayarınız korundu" uyarısı gösterebilir: "Ek bilgi" ve ardından "Yine de çalıştır" deyin.
 
+## Telefon uygulaması (iPhone / Android, bilgisayar gerekmez)
+
+**https://tunaozkek-blip.github.io/port-to-port/** adresini telefonda Safari'de (Android'de Chrome) açın. iPhone'da Paylaş → **Ana Ekrana Ekle** deyin; uygulama simgesiyle açılır. Rota hesabı, harita, boğazlar, riskli bölgeler, hava durumu, yakıt, rota düzenleme, GPX ve sefer planı telefonun içinde çalışır. İlk açılıştan sonra internetsiz de açılır (gezilen harita bölgeleri saklanır). Canlı AIS gemileri telefonda yoktur (aisstream.io tarayıcıdan bağlantıya izin vermez), demo gemiler görünür.
+
+Telefon sürümü `docs/` klasöründedir ve `npm run build:web` ile üretilir (GitHub Pages bu klasörü yayınlar).
+
+Masaüstü uygulamasında ayrıca **Telefondan kullan** bölümü vardır: açınca çıkan QR kodu aynı Wi-Fi'deki telefonla okutup bilgisayardaki uygulamayı (canlı gemilerle) telefondan kullanabilirsiniz.
+
 ## Çalıştırma (geliştiriciler için)
 
 Gerekli: [Node.js](https://nodejs.org) 18 veya üstü.
@@ -72,6 +80,8 @@ Hava durumu ve canlı gemi (AIS) verisi internet gerektirir. Bağlantı yokken e
 - `ports-world.json` — dünya limanları (UN/LOCODE'dan üretilmiş)
 - `tools/build-ports.js`, `tools/extra-ports.json` — dünya liman listesini üreten betik ve elle eklenen büyük limanlar
 - `public/` — arayüz (Leaflet harita)
+- `web/`, `tools/build-web.js`, `tools/land-codec.js` — telefon sürümü (rota motoru tarayıcıda Web Worker içinde; kara verisi sıkıştırılmış ikili dosya)
+- `docs/` — üretilmiş telefon sürümü (GitHub Pages)
 
 Veri: © OpenStreetMap katkıcıları (ODbL; harita ve kara verisi, @geo-maps/earth-lands-1km), OpenSeaMap, aisstream.io, Eurostat searoute / MARNET.
 

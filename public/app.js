@@ -36,10 +36,10 @@ fetch('/api/land').then(r => r.json()).then(g => {
   landLayer = L.geoJSON(g, { pane: 'landPane', renderer: L.canvas({ pane: 'landPane' }), interactive: false, style: landStyle() }).addTo(map);
 }).catch(() => {});
 applyTheme();
-L.tileLayer('/tiles/osm/{z}/{x}/{y}.png', {
+L.tileLayer(window.P2P_TILES?.osm || '/tiles/osm/{z}/{x}/{y}.png', {
   maxZoom: 18, className: 'osm-tiles', attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
 }).addTo(map);
-const seamarks = L.tileLayer('/tiles/seamark/{z}/{x}/{y}.png', {
+const seamarks = L.tileLayer(window.P2P_TILES?.seamark || '/tiles/seamark/{z}/{x}/{y}.png', {
   maxZoom: 18, attribution: '© <a href="https://www.openseamap.org">OpenSeaMap</a>'
 }).addTo(map);
 
@@ -801,6 +801,11 @@ $('plan').onclick = async () => {
     finally { btn.disabled = false; setTimeout(() => btn.textContent = old, 2500); }
     return;
   }
+  if (window.P2P_WEB) {
+    // Telefon: planı yeni sekmede aç ve yazdır (iPhone: Paylaş → Yazdır → PDF olarak kaydet)
+    const w = window.open(URL.createObjectURL(new Blob([html.replace('</body>', '<script>setTimeout(()=>print(),500)<\/script></body>')], { type: 'text/html' })), '_blank');
+    if (w) return;
+  }
   // Tarayıcı: yazdırma penceresi ("PDF olarak kaydet" seçilebilir)
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
@@ -851,4 +856,37 @@ fetch('/api/status').then(r => r.json()).then(s => {
   if (navigator.onLine && Date.now() - store.get('updChecked', 0) > 12 * 3600e3) checkUpdate(false);
 }).catch(() => {});
 $('checkUpd').onclick = () => checkUpdate(true);
+
+// ---------- Telefondan kullanım ----------
+const isLocal = ['127.0.0.1', 'localhost', '::1', '[::1]'].includes(location.hostname);
+if (window.P2P_WEB) {
+  // Telefon (web) sürümü: canlı AIS ve bilgisayar ayarları yok
+  $('settings').hidden = true; $('checkUpd').hidden = true;
+  const n = document.createElement('p'); n.className = 'hint'; n.textContent = t('webAis'); $('ais').appendChild(n);
+} else if (!isLocal) {
+  // Telefondan bağlı: anahtar ayarını gizle
+  $('settings').hidden = true;
+  const n = document.createElement('p'); n.className = 'hint'; n.textContent = t('lanPhone'); $('ais').appendChild(n);
+} else {
+  $('lanBox').hidden = false;
+  const renderLan = d => {
+    $('lanOn').checked = !!d.enabled;
+    if (!d.enabled) { $('lanInfo').innerHTML = ''; return; }
+    if (!d.urls?.length) { $('lanInfo').innerHTML = `<p class="hint">${esc(t('lanNoIp'))}</p>`; return; }
+    let svg = '';
+    try { const q = qrcode(0, 'M'); q.addData(d.urls[0]); q.make(); svg = q.createSvgTag({ cellSize: 5, margin: 3, scalable: true }); } catch {}
+    $('lanInfo').innerHTML = `<div class="qr">${svg}</div><p class="hint">${esc(t('lanUrl'))}</p><p class="lanurl">${d.urls.map(u => esc(u)).join('<br>')}</p>
+      <button type="button" id="lanRenew" class="ghost">${esc(t('lanRenew'))}</button><p class="note">${esc(t('lanRenewHint'))}</p>`;
+    $('lanRenew').onclick = () => setLan(true, true);
+  };
+  const setLan = async (enabled, renew) => {
+    try {
+      const r = await fetch('/api/lan', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ enabled, renew: !!renew }) });
+      const d = await r.json(); if (!r.ok) throw new Error(d.error || r.status);
+      renderLan(d);
+    } catch (e) { $('lanInfo').innerHTML = `<p class="err">${esc(t('lanFail') + e.message)}</p>`; $('lanOn').checked = false; }
+  };
+  $('lanOn').onchange = e => setLan(e.target.checked);
+  fetch('/api/lan').then(r => r.json()).then(d => { renderLan(d); if (d.enabled) $('lanBox').open = true; }).catch(() => {});
+}
 }

@@ -4,14 +4,42 @@
 // dar geçitler (İstanbul Boğazı) ve küçük adalar (Ege adaları) doğru görülür.
 // Kara verisi: OpenStreetMap kıyı çizgisinden üretilmiş ~1 km çözünürlüklü kara poligonları
 // (@geo-maps/earth-lands-1km). Natural Earth'te olmayan küçük adaları da (ör. Ege adaları) içerir.
-const LANDDATA = require('@geo-maps/earth-lands-1km/map.geo.json');
+// Telefon (web) sürümünde dizin önceden hazırlanmış ikili dosyadan gelir (globalThis.__LANDIDX, tools/build-web.js)
+const PRE = typeof globalThis !== 'undefined' && globalThis.__LANDIDX;
 
 const RES = 0.1, W = 3600, H = 1800;
 const SEA = 0, LAND = 1, MIXED = 2;
 const state = new Uint8Array(W * H);      // hücre durumu
 const centerLand = new Uint8Array(W * H); // hücre merkezi karada mı
 const cellEdges = new Map();              // kıyı hücresi -> kenar indeksleri
+let edges, NE;
+const col = x => Math.min(W - 1, Math.max(0, Math.floor((x + 180) / RES)));
+const row = y => Math.min(H - 1, Math.max(0, Math.floor((90 - y) / RES)));
 
+// Bir doğru parçasının geçtiği hücreler (Amanatides-Woo ızgara yürüyüşü)
+function cellsOnSegment(x1, y1, x2, y2, visit) {
+  let c = col(x1), r = row(y1);
+  const c2 = col(x2), r2 = row(y2);
+  const dx = x2 - x1, dy = y2 - y1;
+  const stepC = dx > 0 ? 1 : -1, stepR = dy > 0 ? -1 : 1;
+  const tDC = dx !== 0 ? Math.abs(RES / dx) : Infinity, tDR = dy !== 0 ? Math.abs(RES / dy) : Infinity;
+  const cellX = -180 + c * RES, cellYTop = 90 - r * RES;
+  let tMC = dx > 0 ? (cellX + RES - x1) / dx : dx < 0 ? (cellX - x1) / dx : Infinity;
+  let tMR = dy > 0 ? (cellYTop - y1) / dy : dy < 0 ? (cellYTop - RES - y1) / dy : Infinity;
+  for (let guard = 0; guard < 200000; guard++) {
+    if (visit(r * W + c) === false) return false;
+    if (c === c2 && r === r2) break;
+    if (tMC < tMR) { if (tMC > 1) break; c += stepC; tMC += tDC; if (c < 0 || c >= W) break; }
+    else { if (tMR > 1) break; r += stepR; tMR += tDR; if (r < 0 || r >= H) break; }
+  }
+  return true;
+}
+
+buildIndex();
+
+function buildIndex() {
+if (PRE) { edges = PRE.edges; NE = edges.length / 4; } else {
+const LANDDATA = require('@geo-maps/earth-lands-1km/map.geo.json');
 const E = []; // düz dizi: x1,y1,x2,y2
 // Tarih çizgisini geçen halkalar (Fiji, Çukotka) boylamları sürekli olacak şekilde açılır ve
 // taşan kısım için ±360° kaydırılmış bir kopya eklenir; böylece sahte "dünya genişliğinde" kenar oluşmaz.
@@ -39,29 +67,8 @@ for (const g of LANDDATA.geometries) {
     }
   }
 }
-const edges = Float64Array.from(E);
-const NE = edges.length / 4;
-
-const col = x => Math.min(W - 1, Math.max(0, Math.floor((x + 180) / RES)));
-const row = y => Math.min(H - 1, Math.max(0, Math.floor((90 - y) / RES)));
-
-// Bir doğru parçasının geçtiği hücreler (Amanatides-Woo ızgara yürüyüşü)
-function cellsOnSegment(x1, y1, x2, y2, visit) {
-  let c = col(x1), r = row(y1);
-  const c2 = col(x2), r2 = row(y2);
-  const dx = x2 - x1, dy = y2 - y1;
-  const stepC = dx > 0 ? 1 : -1, stepR = dy > 0 ? -1 : 1;
-  const tDC = dx !== 0 ? Math.abs(RES / dx) : Infinity, tDR = dy !== 0 ? Math.abs(RES / dy) : Infinity;
-  const cellX = -180 + c * RES, cellYTop = 90 - r * RES;
-  let tMC = dx > 0 ? (cellX + RES - x1) / dx : dx < 0 ? (cellX - x1) / dx : Infinity;
-  let tMR = dy > 0 ? (cellYTop - y1) / dy : dy < 0 ? (cellYTop - RES - y1) / dy : Infinity;
-  for (let guard = 0; guard < 200000; guard++) {
-    if (visit(r * W + c) === false) return false;
-    if (c === c2 && r === r2) break;
-    if (tMC < tMR) { if (tMC > 1) break; c += stepC; tMC += tDC; if (c < 0 || c >= W) break; }
-    else { if (tMR > 1) break; r += stepR; tMR += tDR; if (r < 0 || r >= H) break; }
-  }
-  return true;
+edges = Float64Array.from(E);
+NE = edges.length / 4;
 }
 
 for (let e = 0; e < NE; e++) {
@@ -103,6 +110,7 @@ for (let e = 0; e < NE; e++) {
   }
 }
 for (let i = 0; i < W * H; i++) state[i] = cellEdges.has(i) ? MIXED : centerLand[i] ? LAND : SEA;
+}
 
 // İki doğru parçası kesişiyor mu
 function cross(ax, ay, bx, by, cx, cy, dx, dy) {
@@ -157,4 +165,4 @@ function crossesLand(p, q) {
   return !ok;
 }
 
-module.exports = { isLand, crossesLand, cross };
+module.exports = { isLand, crossesLand, cross, _index: () => ({ edges, state, centerLand, cellEdges, NE }) };
